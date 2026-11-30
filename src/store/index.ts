@@ -89,7 +89,7 @@ export const usePlayerStore = create<PlayerState>()(
         if (currentSong && (!song || currentSong.id !== song.id)) {
           set({ history: [currentSong, ...history.filter(h => h.id !== currentSong.id)].slice(0, 50) });
         }
-        set({ currentSong: song, currentTime: 0, duration: 0 });
+        set({ currentSong: song, currentTime: 0, duration: 0, isPlaying: song ? true : false });
       },
       setQueue: (queue) => set({ queue }),
       addToQueue: (song) => {

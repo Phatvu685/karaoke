@@ -13,6 +13,9 @@ export function useYouTubePlayer(containerId: string) {
   const playerRef = useRef<YT.Player | null>(null);
   const readyRef = useRef(false);
   const pendingVideoIdRef = useRef<string | null>(null);
+  const isSwitchingSongRef = useRef(false);
+  const playRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const {
     setCurrentTime, setDuration, setIsPlaying,
     currentSong, isPlaying, playNext, isLooping,
@@ -44,6 +47,17 @@ export function useYouTubePlayer(containerId: string) {
     } catch { /* ignore */ }
   }, []);
 
+  const ensureAutoplayPermissions = useCallback(() => {
+    try {
+      const iframes = document.querySelectorAll<HTMLIFrameElement>('iframe');
+      iframes.forEach((iframe) => {
+        if (iframe.src && iframe.src.includes('youtube.com')) {
+          iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+        }
+      });
+    } catch { /* ignore */ }
+  }, []);
+
   const loadAPI = useCallback(() => {
     return new Promise<void>((resolve) => {
       if (window.YT?.Player) { resolve(); return; }
@@ -58,15 +72,43 @@ export function useYouTubePlayer(containerId: string) {
     });
   }, []);
 
+  // Hàm ép phát nhạc chủ động (Auto-Play Enforcer)
+  const forcePlayVideo = useCallback(() => {
+    if (!playerRef.current || !readyRef.current) return;
+    try {
+      playerRef.current.playVideo?.();
+    } catch { /* ignore */ }
+
+    // Kiểm tra lại sau 300ms và 700ms, nếu chưa chạy thì ép phát tiếp
+    if (playRetryTimerRef.current) clearTimeout(playRetryTimerRef.current);
+    playRetryTimerRef.current = setTimeout(() => {
+      try {
+        if (playerRef.current && readyRef.current) {
+          const S = window.YT?.PlayerState;
+          const state = playerRef.current.getPlayerState?.();
+          if (state !== S?.PLAYING && usePlayerStore.getState().isPlaying) {
+            playerRef.current.playVideo?.();
+          }
+        }
+      } catch { /* ignore */ }
+    }, 350);
+  }, []);
+
   const initPlayer = useCallback(async (videoId: string) => {
     await loadAPI();
     
-    // If player already created
+    // Nếu player đã tồn tại -> Load video mới và TỰ ĐỘNG PHÁT NGAY
     if (playerRef.current) {
       if (readyRef.current) {
         try {
-          playerRef.current.loadVideoById(videoId);
-          playerRef.current.playVideo?.();
+          isSwitchingSongRef.current = true;
+          usePlayerStore.getState().setIsPlaying(true);
+          playerRef.current.loadVideoById({
+            videoId,
+            startSeconds: 0,
+          });
+          ensureAutoplayPermissions();
+          forcePlayVideo();
         } catch { /* ignore */ }
       } else {
         pendingVideoIdRef.current = videoId;
@@ -74,7 +116,7 @@ export function useYouTubePlayer(containerId: string) {
       return;
     }
 
-    // Wait until mount element exists
+    // Đợi phần tử mount tồn tại
     const mountEl = document.getElementById(containerId);
     if (!mountEl) {
       setTimeout(() => initPlayer(videoId), 100);
@@ -101,69 +143,98 @@ export function useYouTubePlayer(containerId: string) {
       events: {
         onReady: () => {
           readyRef.current = true;
+          ensureAutoplayPermissions();
           playerRef.current?.setVolume?.(volume * 100);
           if (isMuted) playerRef.current?.mute?.();
           applyCaptions(usePlayerStore.getState().showCaptions);
-          if (pendingVideoIdRef.current) {
-            try {
-              playerRef.current?.loadVideoById(pendingVideoIdRef.current);
-              pendingVideoIdRef.current = null;
-            } catch { /* ignore */ }
-          }
-          playerRef.current?.playVideo?.();
+
+          const targetId = pendingVideoIdRef.current || videoId;
+          pendingVideoIdRef.current = null;
+
+          try {
+            playerRef.current?.loadVideoById({
+              videoId: targetId,
+              startSeconds: 0,
+            });
+          } catch { /* ignore */ }
+
+          usePlayerStore.getState().setIsPlaying(true);
+          forcePlayVideo();
         },
         onStateChange: (e: YT.OnStateChangeEvent) => {
           const S = window.YT.PlayerState;
+
+          // Khi video đang phát
           if (e.data === S.PLAYING) {
+            isSwitchingSongRef.current = false;
             usePlayerStore.getState().setIsPlaying(true);
             usePlayerStore.getState().setDuration(playerRef.current?.getDuration() ?? 0);
             applyCaptions(usePlayerStore.getState().showCaptions);
           }
-          if (e.data === S.PAUSED) {
-            usePlayerStore.getState().setIsPlaying(false);
+
+          // Khi video cued (đã sẵn sàng phát) hoặc đang đệm (buffering)
+          if (e.data === S.CUED || e.data === S.UNSTARTED) {
+            if (usePlayerStore.getState().isPlaying) {
+              playerRef.current?.playVideo?.();
+            }
           }
-          // Khi bài hát kết thúc -> Tự động chuyển ngay sang bài tiếp theo trong hàng chờ!
+
+          // Khi video bị tạm dừng
+          if (e.data === S.PAUSED) {
+            // Nếu đang trong quá trình chuyển bài, KHÔNG cập nhật thành paused mà ép phát tiếp!
+            if (isSwitchingSongRef.current) {
+              playerRef.current?.playVideo?.();
+            } else {
+              usePlayerStore.getState().setIsPlaying(false);
+            }
+          }
+
+          // Khi bài hát kết thúc -> Tự động chuyển ngay sang bài tiếp theo trong hàng chờ và tự động phát!
           if (e.data === S.ENDED) {
             const state = usePlayerStore.getState();
             if (state.isLooping) {
               playerRef.current?.seekTo(0, true);
               playerRef.current?.playVideo();
             } else {
+              isSwitchingSongRef.current = true;
               state.playNext();
             }
           }
         },
         onError: () => {
           console.warn('[YouTube] Video error, auto skipping to next song...');
+          isSwitchingSongRef.current = true;
           usePlayerStore.getState().playNext();
         },
       },
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadAPI, containerId]);
+  }, [loadAPI, containerId, forcePlayVideo, ensureAutoplayPermissions]);
 
-  // Load song when currentSong changes
+  // Load bài khi currentSong thay đổi
   useEffect(() => {
     if (!currentSong) return;
+    isSwitchingSongRef.current = true;
+    usePlayerStore.getState().setIsPlaying(true);
     initPlayer(currentSong.videoId);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSong?.videoId]);
 
-  // Update isLooping and playNext refs dynamically
-  useEffect(() => {
-    // No action needed; the closure captures fresh values via store
-  }, [isLooping, playNext]);
-
-  // Sync play/pause
+  // Đồng bộ Play / Pause từ nút bấm của người dùng
   useEffect(() => {
     if (!playerRef.current || !readyRef.current) return;
     try {
-      if (isPlaying) playerRef.current.playVideo?.();
-      else playerRef.current.pauseVideo?.();
+      if (isPlaying) {
+        playerRef.current.playVideo?.();
+      } else {
+        if (!isSwitchingSongRef.current) {
+          playerRef.current.pauseVideo?.();
+        }
+      }
     } catch { /* ignore */ }
   }, [isPlaying]);
 
-  // Sync volume
+  // Đồng bộ Volume
   useEffect(() => {
     if (!playerRef.current) return;
     try {
@@ -191,6 +262,9 @@ export function useYouTubePlayer(containerId: string) {
     try {
       playerRef.current?.seekTo?.(time, true);
       usePlayerStore.getState().setCurrentTime(time);
+      if (usePlayerStore.getState().isPlaying) {
+        playerRef.current?.playVideo?.();
+      }
     } catch { /* ignore */ }
   }, []);
 
@@ -205,10 +279,11 @@ export function useYouTubePlayer(containerId: string) {
     }
     return () => {
       usePlayerStore.getState().registerSeekHandler(null);
+      if (playRetryTimerRef.current) clearTimeout(playRetryTimerRef.current);
     };
   }, [seek]);
 
-  // Sync captions whenever showCaptions changes
+  // Đồng bộ captions
   useEffect(() => {
     if (!playerRef.current || !readyRef.current) return;
     applyCaptions(showCaptions);
