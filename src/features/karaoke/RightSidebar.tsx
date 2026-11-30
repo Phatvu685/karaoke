@@ -117,7 +117,7 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
     setQuery, setResults, appendResults, setSearching, setError, clearResults,
   } = useSearchStore();
   const {
-    addToQueue, prioritizeSong, currentSong, setCurrentSong, setIsPlaying, queue,
+    addToQueue, prioritizeSong, currentSong, setCurrentSong, isPlaying, setIsPlaying, queue,
   } = usePlayerStore();
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -169,14 +169,15 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
       addedAt: new Date(),
     };
 
-    if (!currentSong) {
+    // Nếu chưa có bài hát nào HOẶC phòng đang không phát nhạc -> Tự động phát ngay lập tức
+    if (!currentSong || !isPlaying) {
       setCurrentSong(song);
       setIsPlaying(true);
-      showToast(`▶ Đang phát: ${item.title}`);
+      showToast(`▶ Bắt đầu phát: ${item.title}`);
     } else {
       addToQueue(song);
       const newPos = queue.length + 1;
-      showToast(`✓ Đã thêm vào bài đã chọn (#${newPos})`);
+      showToast(`✓ Đã thêm vào danh sách chờ (#${newPos})`);
     }
 
     setAddedIds((prev) => new Set([...prev, item.videoId]));
@@ -193,13 +194,13 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
       addedAt: new Date(),
     };
 
-    if (!currentSong) {
+    if (!currentSong || !isPlaying) {
       setCurrentSong(song);
       setIsPlaying(true);
-      showToast(`▶ Đang phát: ${item.title}`);
+      showToast(`▶ Bắt đầu phát: ${item.title}`);
     } else {
       prioritizeSong(song);
-      showToast(`⚡ Đã ưu tiên: ${item.title}`);
+      showToast(`⚡ Đã ưu tiên: ${item.title} (Sẽ phát tiếp theo)`);
     }
 
     setAddedIds((prev) => new Set([...prev, item.videoId]));
@@ -345,7 +346,8 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.02 }}
-                className={`flex items-center gap-3 p-2.5 rounded-2xl border transition-all ${
+                onClick={() => handleAddSong(item)}
+                className={`flex items-center gap-3 p-2.5 rounded-2xl border transition-all cursor-pointer ${
                   isAdded
                     ? 'bg-purple-900/30 border-purple-500/40 shadow-sm'
                     : 'glass border-purple-900/30 hover:border-purple-500/40 hover:bg-purple-950/40'
@@ -372,7 +374,10 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
                 </div>
 
                 {/* Thao tác Chọn bài / Ưu tiên / Hát ngay */}
-                <div className="flex items-center gap-1.5 flex-shrink-0">
+                <div
+                  className="flex items-center gap-1.5 flex-shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {/* Nút Chọn bài */}
                   <button
                     onClick={() => handleAddSong(item)}

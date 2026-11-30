@@ -162,9 +162,15 @@ export function KaraokeStage() {
       } else {
         await document.exitFullscreen();
         setFullscreen(false);
+        if (usePlayerStore.getState().currentSong) {
+          usePlayerStore.getState().setIsPlaying(true);
+        }
       }
     } catch {
       setFullscreen(!isFullscreen);
+      if (usePlayerStore.getState().currentSong) {
+        usePlayerStore.getState().setIsPlaying(true);
+      }
     }
   };
 

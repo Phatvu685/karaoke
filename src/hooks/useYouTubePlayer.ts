@@ -14,6 +14,7 @@ export function useYouTubePlayer(containerId: string) {
   const readyRef = useRef(false);
   const pendingVideoIdRef = useRef<string | null>(null);
   const isSwitchingSongRef = useRef(false);
+  const isExitingFsRef = useRef(false);
   const playRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const {
@@ -72,6 +73,52 @@ export function useYouTubePlayer(containerId: string) {
     });
   }, []);
 
+  // Preload YouTube API ngay khi ứng dụng khởi chạy
+  useEffect(() => {
+    loadAPI();
+  }, [loadAPI]);
+
+  // Lắng nghe sự kiện thoát Fullscreen trên điện thoại (đảm bảo không bị tắt video)
+  useEffect(() => {
+    const handleFsChange = () => {
+      const isFs = Boolean(
+        document.fullscreenElement ||
+        (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement ||
+        (document as unknown as { mozFullScreenElement?: Element }).mozFullScreenElement
+      );
+
+      if (!isFs) {
+        // Vừa thoát toàn màn hình (fullscreen)
+        isExitingFsRef.current = true;
+
+        const resumePlayback = () => {
+          if (usePlayerStore.getState().currentSong && playerRef.current) {
+            usePlayerStore.getState().setIsPlaying(true);
+            try {
+              playerRef.current.playVideo?.();
+            } catch { /* ignore */ }
+          }
+        };
+
+        resumePlayback();
+        setTimeout(resumePlayback, 120);
+        setTimeout(resumePlayback, 350);
+        setTimeout(resumePlayback, 700);
+        setTimeout(() => {
+          resumePlayback();
+          isExitingFsRef.current = false;
+        }, 1500);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+    };
+  }, []);
+
   // Hàm ép phát nhạc chủ động (Auto-Play Enforcer)
   const forcePlayVideo = useCallback(() => {
     if (!playerRef.current || !readyRef.current) return;
@@ -79,19 +126,22 @@ export function useYouTubePlayer(containerId: string) {
       playerRef.current.playVideo?.();
     } catch { /* ignore */ }
 
-    // Kiểm tra lại sau 300ms và 700ms, nếu chưa chạy thì ép phát tiếp
+    // Kiểm tra lại sau 150ms, 400ms và 800ms, nếu chưa chạy thì ép phát tiếp
     if (playRetryTimerRef.current) clearTimeout(playRetryTimerRef.current);
-    playRetryTimerRef.current = setTimeout(() => {
-      try {
-        if (playerRef.current && readyRef.current) {
-          const S = window.YT?.PlayerState;
-          const state = playerRef.current.getPlayerState?.();
-          if (state !== S?.PLAYING && usePlayerStore.getState().isPlaying) {
-            playerRef.current.playVideo?.();
+    const intervals = [150, 400, 800];
+    intervals.forEach((delay) => {
+      setTimeout(() => {
+        try {
+          if (playerRef.current && readyRef.current) {
+            const S = window.YT?.PlayerState;
+            const state = playerRef.current.getPlayerState?.();
+            if (state !== S?.PLAYING && usePlayerStore.getState().isPlaying) {
+              playerRef.current.playVideo?.();
+            }
           }
-        }
-      } catch { /* ignore */ }
-    }, 350);
+        } catch { /* ignore */ }
+      }, delay);
+    });
   }, []);
 
   const initPlayer = useCallback(async (videoId: string) => {
@@ -141,7 +191,7 @@ export function useYouTubePlayer(containerId: string) {
         origin: typeof window !== 'undefined' ? window.location.origin : '',
       },
       events: {
-        onReady: () => {
+        onReady: (event) => {
           readyRef.current = true;
           ensureAutoplayPermissions();
           playerRef.current?.setVolume?.(volume * 100);
@@ -159,6 +209,9 @@ export function useYouTubePlayer(containerId: string) {
           } catch { /* ignore */ }
 
           usePlayerStore.getState().setIsPlaying(true);
+          try {
+            event.target?.playVideo?.();
+          } catch { /* ignore */ }
           forcePlayVideo();
         },
         onStateChange: (e: YT.OnStateChangeEvent) => {
@@ -181,8 +234,8 @@ export function useYouTubePlayer(containerId: string) {
 
           // Khi video bị tạm dừng
           if (e.data === S.PAUSED) {
-            // Nếu đang trong quá trình chuyển bài, KHÔNG cập nhật thành paused mà ép phát tiếp!
-            if (isSwitchingSongRef.current) {
+            // Nếu đang trong quá trình chuyển bài hoặc vừa thoát Fullscreen, KHÔNG cập nhật thành paused mà ép phát tiếp!
+            if (isSwitchingSongRef.current || isExitingFsRef.current) {
               playerRef.current?.playVideo?.();
             } else {
               usePlayerStore.getState().setIsPlaying(false);
@@ -208,6 +261,7 @@ export function useYouTubePlayer(containerId: string) {
         },
       },
     });
+    ensureAutoplayPermissions();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadAPI, containerId, forcePlayVideo, ensureAutoplayPermissions]);
 
