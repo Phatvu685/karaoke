@@ -35,14 +35,14 @@ export function RightSidebar() {
   return (
     <motion.aside
       key="right-panel"
-      initial={{ x: 340, opacity: 0 }}
+      initial={{ x: 520, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      exit={{ x: 340, opacity: 0 }}
+      exit={{ x: 520, opacity: 0 }}
       transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-      className="fixed right-6 top-18 z-20 w-80 lg:w-[350px] flex flex-col select-none pointer-events-auto"
+      className="fixed right-3 sm:right-5 lg:right-6 top-13 sm:top-14 bottom-22 sm:bottom-24 z-20 w-[95vw] sm:w-[460px] lg:w-[490px] xl:w-[530px] 2xl:w-[560px] flex flex-col select-none pointer-events-auto"
     >
-      {/* Khung nổi Danh sách phát cố định kích thước (KHÔNG BỊ CO GIÃN / LAG) */}
-      <div className="backdrop-blur-2xl bg-[#0c0a22]/95 border border-purple-500/35 rounded-3xl flex flex-col shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden h-[560px] max-h-[calc(100vh-175px)] min-h-[460px]">
+      {/* Khung nổi Danh sách phát / Tìm kiếm rộng rãi chuẩn kích thước khoanh đỏ */}
+      <div className="backdrop-blur-3xl bg-gradient-to-b from-[#14102e]/97 via-[#0c0a22]/98 to-[#070514]/99 border border-purple-500/40 rounded-3xl flex flex-col shadow-[0_25px_60px_rgba(0,0,0,0.95)] overflow-hidden w-full h-full">
         {/* Header card */}
         <div className="px-4 py-3.5 border-b border-purple-500/20 flex items-center justify-between bg-purple-950/30">
           <div className="flex items-center gap-2">
@@ -345,19 +345,19 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.02 }}
-                className={`flex items-center gap-2 p-2 rounded-xl border transition-all ${
+                className={`flex items-center gap-3 p-2.5 rounded-2xl border transition-all ${
                   isAdded
-                    ? 'bg-purple-900/30 border-purple-500/40'
-                    : 'glass border-purple-900/30 hover:border-purple-500/40 hover:bg-purple-950/30'
+                    ? 'bg-purple-900/30 border-purple-500/40 shadow-sm'
+                    : 'glass border-purple-900/30 hover:border-purple-500/40 hover:bg-purple-950/40'
                 }`}
               >
                 {/* Thumbnail */}
-                <div className="relative w-14 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-black">
+                <div className="relative w-16 h-11 sm:w-18 sm:h-12 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-900/30">
                   {item.thumbnail && (
-                    <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="56px" />
+                    <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="72px" />
                   )}
                   {item.duration && (
-                    <span className="absolute bottom-0.5 right-0.5 bg-black/80 text-white font-mono text-[8px] px-1 rounded">
+                    <span className="absolute bottom-0.5 right-0.5 bg-black/85 text-white font-mono text-[9px] px-1 py-0.2 rounded font-bold">
                       {item.duration}
                     </span>
                   )}
@@ -365,43 +365,43 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
 
                 {/* Tiêu đề & Ca sĩ */}
                 <div className="flex-1 min-w-0 pr-1">
-                  <p className="text-white text-xs font-bold truncate group-hover:text-purple-300 transition-colors">
+                  <p className="text-white text-xs sm:text-sm font-bold truncate group-hover:text-purple-300 transition-colors">
                     {item.title}
                   </p>
-                  <p className="text-purple-400/80 text-[10px] truncate mt-0.5">{item.channelTitle}</p>
+                  <p className="text-purple-400/80 text-[11px] truncate mt-0.5 font-medium">{item.channelTitle}</p>
                 </div>
 
                 {/* Thao tác Chọn bài / Ưu tiên / Hát ngay */}
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-1.5 flex-shrink-0">
                   {/* Nút Chọn bài */}
                   <button
                     onClick={() => handleAddSong(item)}
-                    className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                      isAdded ? 'bg-emerald-600/80 text-white' : 'text-white hover:scale-105 active:scale-95'
+                    className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
+                      isAdded ? 'bg-emerald-600/90 text-white' : 'text-white hover:scale-105 active:scale-95'
                     }`}
                     style={!isAdded ? { background: 'linear-gradient(135deg, #7138FF, #00C8FF)' } : {}}
                     title="Thêm vào danh sách Bài đã chọn"
                   >
-                    {isAdded ? <Check size={12} /> : <Plus size={12} />}
+                    {isAdded ? <Check size={13} /> : <Plus size={13} />}
                     <span>{isAdded ? 'Đã chọn' : 'Chọn'}</span>
                   </button>
 
                   {/* Nút Ưu tiên */}
                   <button
                     onClick={() => handlePrioritize(item)}
-                    className="p-1 rounded-lg glass text-amber-300 hover:text-white hover:bg-amber-600/30 border border-amber-500/30"
+                    className="p-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 hover:text-white border border-amber-500/30 transition-all shadow-sm hover:scale-105 active:scale-95"
                     title="Ưu tiên bài này hát tiếp theo"
                   >
-                    <Zap size={12} className="text-amber-400" />
+                    <Zap size={14} className="text-amber-400 fill-amber-400" />
                   </button>
 
                   {/* Nút Hát ngay */}
                   <button
                     onClick={() => handlePlayNow(item)}
-                    className="p-1 rounded-lg glass text-purple-300 hover:text-white hover:bg-purple-800/40"
+                    className="p-2 rounded-xl bg-purple-950/40 hover:bg-purple-800/50 text-purple-300 hover:text-white border border-purple-500/30 transition-all shadow-sm hover:scale-105 active:scale-95"
                     title="Cắt bài đang hát, phát bài này ngay"
                   >
-                    <Play size={12} />
+                    <Play size={14} className="fill-current" />
                   </button>
                 </div>
               </motion.div>
@@ -484,23 +484,23 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
       {/* ─── 1. BÀI ĐANG PHÁT (Highlight tím phát nhạc chuẩn Mockup) ─── */}
       {currentSong ? (
         <div className="p-3 pb-2 flex-shrink-0">
-          <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-gradient-to-r from-purple-900/70 via-purple-950/70 to-indigo-950/60 border border-purple-500/40 shadow-md">
+          <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-gradient-to-r from-purple-900/70 via-purple-950/70 to-indigo-950/60 border border-purple-500/40 shadow-md">
             {/* Nút Play tròn tím */}
-            <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-white flex-shrink-0 shadow-[0_0_12px_rgba(113,56,255,0.7)]">
-              <Play size={12} className="fill-white ml-0.5" />
+            <div className="w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center text-white flex-shrink-0 shadow-[0_0_12px_rgba(113,56,255,0.7)]">
+              <Play size={14} className="fill-white ml-0.5" />
             </div>
 
             {/* Thumbnail */}
-            <div className="relative w-11 h-11 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-500/30">
+            <div className="relative w-14 h-11 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-500/30">
               {currentSong.thumbnail && (
-                <Image src={currentSong.thumbnail} alt={currentSong.title} fill className="object-cover" sizes="44px" />
+                <Image src={currentSong.thumbnail} alt={currentSong.title} fill className="object-cover" sizes="56px" />
               )}
             </div>
 
             {/* Tiêu đề & Ca sĩ */}
             <div className="flex-1 min-w-0 pr-1">
-              <p className="text-white text-xs font-bold truncate leading-tight">{currentSong.title}</p>
-              <p className="text-purple-300 text-[11px] truncate mt-0.5">{currentSong.artist}</p>
+              <p className="text-white text-xs sm:text-sm font-bold truncate leading-tight">{currentSong.title}</p>
+              <p className="text-purple-300 text-xs truncate mt-0.5">{currentSong.artist}</p>
             </div>
 
             {/* Equalizer soundwave cột sóng nhạc tím */}
@@ -512,7 +512,7 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
       ) : null}
 
       {/* ─── 2. DANH SÁCH CHỜ TIẾP THEO (Number 2, 3, 4...) ─── */}
-      <div className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
+      <div className="flex-1 overflow-y-auto px-3 py-1 space-y-1.5">
         {queue.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center p-4">
             <div className="w-12 h-12 rounded-full bg-purple-950/70 flex items-center justify-center text-purple-300 mb-3 border border-purple-500/30 shadow-md">
@@ -549,7 +549,7 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="flex items-center gap-2.5 p-2 rounded-2xl bg-white/[0.02] hover:bg-purple-900/25 border border-white/5 hover:border-purple-500/30 transition-all group"
+                    className="flex items-center gap-3 p-2.5 rounded-2xl bg-white/[0.02] hover:bg-purple-900/25 border border-white/5 hover:border-purple-500/30 transition-all group"
                   >
                     {/* Số thứ tự 2., 3., 4. */}
                     <span className="text-xs font-bold text-purple-300/80 w-5 text-center flex-shrink-0">
@@ -557,21 +557,21 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
                     </span>
 
                     {/* Thumbnail */}
-                    <div className="relative w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-900/30">
+                    <div className="relative w-14 h-10 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-900/30">
                       {song.thumbnail && (
-                        <Image src={song.thumbnail} alt={song.title} fill className="object-cover" sizes="40px" />
+                        <Image src={song.thumbnail} alt={song.title} fill className="object-cover" sizes="56px" />
                       )}
                     </div>
 
                     {/* Tiêu đề & Ca sĩ */}
                     <div className="flex-1 min-w-0 pr-1">
-                      <p className="text-white text-xs font-semibold truncate leading-tight group-hover:text-purple-200 transition-colors">
+                      <p className="text-white text-xs sm:text-sm font-semibold truncate leading-tight group-hover:text-purple-200 transition-colors">
                         {song.title}
                       </p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-purple-400/70 text-[10px] truncate max-w-[110px]">{song.artist}</span>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-purple-400/70 text-[11px] truncate max-w-[130px]">{song.artist}</span>
                         {idx === 0 && (
-                          <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-black uppercase tracking-wider flex-shrink-0">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-black uppercase tracking-wider flex-shrink-0">
                             ⚡ Hát tiếp theo
                           </span>
                         )}
