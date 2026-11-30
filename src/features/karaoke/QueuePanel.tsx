@@ -208,10 +208,11 @@ export function QueuePanel() {
                         {idx !== 0 && (
                           <button
                             onClick={() => prioritizeSong(song)}
-                            className="p-1.5 rounded-lg text-amber-400 hover:text-white hover:bg-amber-600/30 transition-colors"
+                            className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 hover:text-white border border-amber-500/40 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95"
                             title="Ưu tiên bài này hát tiếp theo"
                           >
-                            <Zap size={13} />
+                            <Zap size={11} className="text-amber-400 fill-amber-400" />
+                            <span>Ưu tiên</span>
                           </button>
                         )}
 

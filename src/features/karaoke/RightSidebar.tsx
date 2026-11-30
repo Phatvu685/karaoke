@@ -431,21 +431,56 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
     queue, currentSong, removeFromQueue, reorderQueue,
     setCurrentSong, setIsPlaying, prioritizeSong, playNext, setQueue,
   } = usePlayerStore();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const handlePrioritize = (song: Song) => {
+    prioritizeSong(song);
+    showToast(`⚡ Đã ưu tiên: ${song.title} (Sẽ phát tiếp theo)`);
+  };
 
   const handlePlayNow = (song: Song) => {
     setCurrentSong(song);
     setIsPlaying(true);
     removeFromQueue(song.id);
+    showToast(`▶ Đang phát ngay: ${song.title}`);
+  };
+
+  const handleRemove = (song: Song) => {
+    removeFromQueue(song.id);
+    showToast(`✕ Đã xóa khỏi danh sách: ${song.title}`);
   };
 
   const handleClearAll = () => {
     if (confirm('Bạn có chắc muốn xóa tất cả bài trong danh sách đã chọn?')) {
       setQueue([]);
+      showToast('Đã xóa tất cả bài trong danh sách');
     }
   };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Toast thông báo trong danh sách phát */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="bg-gradient-to-r from-amber-600 via-purple-600 to-indigo-600 text-white text-[11px] font-bold px-3 py-1.5 flex items-center justify-between shadow-md flex-shrink-0"
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <CheckCircle2 size={13} />
+              <span className="truncate">{toastMessage}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ─── 1. BÀI ĐANG PHÁT (Highlight tím phát nhạc chuẩn Mockup) ─── */}
       {currentSong ? (
         <div className="p-3 pb-2 flex-shrink-0">
@@ -514,10 +549,10 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="flex items-center gap-2.5 p-2 rounded-2xl hover:bg-purple-900/25 transition-all group"
+                    className="flex items-center gap-2.5 p-2 rounded-2xl bg-white/[0.02] hover:bg-purple-900/25 border border-white/5 hover:border-purple-500/30 transition-all group"
                   >
-                    {/* Số thứ tự 2., 3., 4. chuẩn Mockup */}
-                    <span className="text-xs font-bold text-purple-300/80 w-4 text-center flex-shrink-0">
+                    {/* Số thứ tự 2., 3., 4. */}
+                    <span className="text-xs font-bold text-purple-300/80 w-5 text-center flex-shrink-0">
                       {idx + 2}.
                     </span>
 
@@ -533,26 +568,50 @@ function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
                       <p className="text-white text-xs font-semibold truncate leading-tight group-hover:text-purple-200 transition-colors">
                         {song.title}
                       </p>
-                      <p className="text-purple-400/70 text-[10px] truncate mt-0.5">{song.artist}</p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-purple-400/70 text-[10px] truncate max-w-[110px]">{song.artist}</span>
+                        {idx === 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-black uppercase tracking-wider flex-shrink-0">
+                            ⚡ Hát tiếp theo
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Nút thao tác nhanh & Grip Drag icon */}
+                    {/* Nhóm nút thao tác: Ưu tiên, Hát ngay, Xóa, Grip Drag */}
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {/* Nút Ưu tiên (Nếu bài ở vị trí 3, 4, 5...) */}
+                      {idx > 0 && (
+                        <button
+                          onClick={() => handlePrioritize(song)}
+                          className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 hover:text-white border border-amber-500/40 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95"
+                          title="Ưu tiên bài này hát tiếp theo (Vị trí #2)"
+                        >
+                          <Zap size={11} className="text-amber-400 fill-amber-400" />
+                          <span>Ưu tiên</span>
+                        </button>
+                      )}
+
+                      {/* Nút Hát ngay (Cắt bài hiện tại phát ngay bài này) */}
                       <button
                         onClick={() => handlePlayNow(song)}
-                        className="p-1 rounded-lg text-purple-400 hover:text-white hover:bg-purple-800/40 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
-                        title="Hát ngay bài này"
+                        className="p-1.5 rounded-lg text-purple-300 hover:text-white bg-purple-950/40 hover:bg-purple-800/50 border border-purple-500/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                        title="Phát bài này ngay lập tức"
                       >
                         <Play size={12} className="fill-current" />
                       </button>
+
+                      {/* Nút Xóa bài */}
                       <button
-                        onClick={() => removeFromQueue(song.id)}
-                        className="p-1 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-950/30 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
-                        title="Xóa bài"
+                        onClick={() => handleRemove(song)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 bg-black/20 hover:bg-red-950/40 border border-white/5 hover:border-red-500/30 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                        title="Xóa bài khỏi danh sách"
                       >
                         <X size={12} />
                       </button>
-                      <div className="drag-handle text-gray-600 hover:text-purple-300 p-0.5 cursor-grab active:cursor-grabbing">
+
+                      {/* Grip Drag icon kéo thả thứ tự */}
+                      <div className="drag-handle text-gray-500 hover:text-purple-300 p-1 cursor-grab active:cursor-grabbing" title="Kéo thả để sắp xếp">
                         <GripVertical size={14} />
                       </div>
                     </div>
