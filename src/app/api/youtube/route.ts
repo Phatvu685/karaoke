@@ -15,12 +15,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(info);
     }
 
-    if (!q) return NextResponse.json({ error: 'Missing q parameter' }, { status: 400 });
+    if (!q || !q.trim()) {
+      return NextResponse.json({ items: [], total: 0 });
+    }
+
     const results = await searchKaraokeVideos(q, maxResults, pageToken);
     return NextResponse.json(results);
   } catch (err: unknown) {
     const e = err as Error;
-    console.error('[YouTube API]', e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error('[YouTube API Route Error]:', e.message);
+    // Trả về kết quả rỗng kèm status 200 để giao diện không bị gián đoạn hay báo lỗi đỏ
+    return NextResponse.json({ items: [], total: 0, error: e.message });
   }
 }
