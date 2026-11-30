@@ -100,7 +100,7 @@ export function ProfileModal() {
         exit={{ opacity: 0, scale: 0.92, y: 15 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md bg-[#0d091a]/98 rounded-3xl p-7 z-10 border border-purple-500/40 shadow-[0_25px_70px_rgba(0,0,0,0.95),0_0_50px_rgba(113,56,255,0.35)] backdrop-blur-2xl overflow-hidden"
+        className="relative w-full max-w-md bg-[#0d091a]/98 rounded-2xl sm:rounded-3xl p-5 sm:p-7 z-10 border border-purple-500/40 shadow-[0_25px_70px_rgba(0,0,0,0.95),0_0_50px_rgba(113,56,255,0.35)] backdrop-blur-2xl overflow-y-auto max-h-[90vh]"
       >
         {/* Vầng hào quang trang trí sang trọng */}
         <div className="absolute -top-24 -left-24 w-52 h-52 bg-purple-600/25 rounded-full blur-3xl pointer-events-none" />

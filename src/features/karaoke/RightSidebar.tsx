@@ -39,7 +39,7 @@ export function RightSidebar() {
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 520, opacity: 0 }}
       transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-      className="fixed right-3 sm:right-5 lg:right-6 top-13 sm:top-14 bottom-22 sm:bottom-24 z-20 w-[95vw] sm:w-[460px] lg:w-[490px] xl:w-[530px] 2xl:w-[560px] flex flex-col select-none pointer-events-auto"
+      className="fixed inset-x-2.5 sm:inset-x-auto sm:right-5 lg:right-6 top-14 sm:top-14 bottom-20 sm:bottom-24 z-30 sm:z-20 w-auto sm:w-[460px] lg:w-[490px] xl:w-[530px] 2xl:w-[560px] flex flex-col select-none pointer-events-auto"
     >
       {/* Khung nổi Danh sách phát / Tìm kiếm rộng rãi chuẩn kích thước khoanh đỏ */}
       <div className="backdrop-blur-3xl bg-gradient-to-b from-[#14102e]/97 via-[#0c0a22]/98 to-[#070514]/99 border border-purple-500/40 rounded-3xl flex flex-col shadow-[0_25px_60px_rgba(0,0,0,0.95)] overflow-hidden w-full h-full">

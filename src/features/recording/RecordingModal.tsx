@@ -140,7 +140,7 @@ export function RecordingModal() {
           exit={{ opacity: 0, scale: 0.92, y: 15 }}
           transition={{ type: 'spring', damping: 25, stiffness: 300 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-lg bg-[#0e071e]/95 border border-purple-500/40 rounded-3xl p-6 shadow-[0_0_60px_rgba(113,56,255,0.45)] backdrop-blur-2xl z-10 overflow-hidden flex flex-col gap-5"
+          className="relative w-full max-w-lg bg-[#0e071e]/95 border border-purple-500/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(113,56,255,0.45)] backdrop-blur-2xl z-10 overflow-y-auto max-h-[90vh] flex flex-col gap-4 sm:gap-5"
         >
           {/* Audio Tag Ẩn */}
           <audio

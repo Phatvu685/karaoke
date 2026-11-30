@@ -90,10 +90,19 @@ export function KaraokeStage() {
       // Chiều rộng khung TV = 45.4% chiều rộng ảnh nền
       // Mép trên khung TV = 16.8% chiều cao ảnh nền (ních lên sát thanh đèn trần spotlight theo vị trí khoanh đỏ)
       // Chiều cao khung TV = 49.5% chiều cao ảnh nền
-      const width = Math.round(imgW * 0.456);
-      const height = Math.round(imgH * 0.495);
-      const top = Math.round((vh - imgH) / 2 + imgH * 0.168);
-      const left = Math.round((vw - width) / 2);
+      let width = Math.round(imgW * 0.456);
+      let height = Math.round(imgH * 0.495);
+      let top = Math.round((vh - imgH) / 2 + imgH * 0.168);
+      let left = Math.round((vw - width) / 2);
+
+      // ─── TỐI ƯU HÓA HOÀN HẢO CHO MÀN HÌNH ĐIỆN THOẠI & TABLET DỌC ───
+      // Đảm bảo màn hình TV luôn nằm trọn vẹn 100% trong khung nhìn mobile, chuẩn tỉ lệ 16:9
+      if (vw < 768 || width > vw * 0.94) {
+        width = Math.round(vw * 0.94);
+        height = Math.round(width * (9 / 16));
+        top = Math.max(56, Math.round(vh * 0.10));
+        left = Math.round((vw - width) / 2);
+      }
 
       setTvRect({
         position: 'absolute',
@@ -197,7 +206,7 @@ export function KaraokeStage() {
 
           {/* Watermark Tag "YouTube Karaoke" góc trên bên phải giống Mockup */}
           {!isFullscreen && currentSong && (
-            <div className="absolute top-3.5 right-4 px-3 py-1 rounded-lg bg-black/70 backdrop-blur-md text-[11px] font-bold text-white flex items-center gap-1.5 border border-white/10 pointer-events-none z-30 shadow-lg">
+            <div className="absolute top-2 sm:top-3.5 right-2 sm:right-4 px-2 sm:px-3 py-0.5 sm:py-1 rounded-md sm:rounded-lg bg-black/70 backdrop-blur-md text-[9px] sm:text-[11px] font-bold text-white flex items-center gap-1 sm:gap-1.5 border border-white/10 pointer-events-none z-30 shadow-lg">
               <Play size={10} className="fill-red-500 text-red-500" />
               <span>YouTube Karaoke</span>
             </div>

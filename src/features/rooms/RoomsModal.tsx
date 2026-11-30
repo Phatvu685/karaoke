@@ -66,7 +66,7 @@ export function RoomsModal() {
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="relative w-full max-w-lg bg-[#0e071e]/95 rounded-3xl p-6 z-10 max-h-[85vh] flex flex-col border border-purple-500/40 shadow-[0_0_50px_rgba(113,56,255,0.45)] backdrop-blur-2xl"
+        className="relative w-full max-w-lg bg-[#0e071e]/95 rounded-2xl sm:rounded-3xl p-4 sm:p-6 z-10 max-h-[85vh] flex flex-col border border-purple-500/40 shadow-[0_0_50px_rgba(113,56,255,0.45)] backdrop-blur-2xl"
       >
         <div className="flex items-center justify-between pb-4 border-b border-purple-900/30">
           <div className="flex items-center gap-2">
