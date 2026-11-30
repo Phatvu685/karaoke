@@ -1,0 +1,579 @@
+'use client';
+import { useState, useCallback, useEffect } from 'react';
+import { motion, AnimatePresence, Reorder } from 'framer-motion';
+import {
+  Search, X, Plus, Loader2, AlertCircle, Play,
+  Zap, Check, ListMusic, CheckCircle2, Music2,
+  GripVertical, SkipForward, Trash2, Users, MessageCircle,
+} from 'lucide-react';
+import Image from 'next/image';
+import { useSearchStore, usePlayerStore, useUIStore } from '@/store';
+import { YouTubeSearchResult, PaginatedResponse, Song } from '@/types';
+import { debounce } from '@/lib/utils';
+import { v4 as uuidv4 } from 'uuid';
+import { WaveformBars } from '@/components/ui/WaveformBars';
+
+export function RightSidebar() {
+  const { isSearchOpen, isQueueOpen, setSearchOpen, setQueueOpen } = useUIStore();
+  const { queue, currentSong } = usePlayerStore();
+  const [activeTab, setActiveTab] = useState<'search' | 'queue'>('queue');
+
+  // Synchronize with external store toggles
+  useEffect(() => {
+    if (isSearchOpen) setActiveTab('search');
+    else if (isQueueOpen) setActiveTab('queue');
+  }, [isSearchOpen, isQueueOpen]);
+
+  const handleClose = () => {
+    setSearchOpen(false);
+    setQueueOpen(false);
+  };
+
+  const isOpen = isSearchOpen || isQueueOpen;
+  if (!isOpen) return null;
+
+  return (
+    <motion.aside
+      key="right-panel"
+      initial={{ x: 340, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 340, opacity: 0 }}
+      transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+      className="fixed right-6 top-18 z-20 w-80 lg:w-[350px] flex flex-col select-none pointer-events-auto"
+    >
+      {/* Khung nổi Danh sách phát cố định kích thước (KHÔNG BỊ CO GIÃN / LAG) */}
+      <div className="backdrop-blur-2xl bg-[#0c0a22]/95 border border-purple-500/35 rounded-3xl flex flex-col shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden h-[560px] max-h-[calc(100vh-175px)] min-h-[460px]">
+        {/* Header card */}
+        <div className="px-4 py-3.5 border-b border-purple-500/20 flex items-center justify-between bg-purple-950/30">
+          <div className="flex items-center gap-2">
+            <ListMusic size={18} className="text-purple-300" />
+            <h3 className="font-bold text-white text-sm tracking-wide">
+              {activeTab === 'search' ? 'Tìm bài hát' : 'Danh sách phát'}
+            </h3>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {activeTab === 'queue' ? (
+              <span className="text-xs font-semibold text-purple-300/80">
+                {(currentSong ? 1 : 0) + queue.length} bài
+              </span>
+            ) : (
+              <button
+                onClick={() => setActiveTab('queue')}
+                className="text-xs font-bold text-purple-300 hover:text-white px-2.5 py-1 rounded-xl bg-purple-900/40 border border-purple-500/30 cursor-pointer transition-colors"
+              >
+                Xem danh sách
+              </button>
+            )}
+
+            <button
+              onClick={handleClose}
+              className="p-1 rounded-xl text-gray-400 hover:text-white hover:bg-purple-900/40 transition-colors cursor-pointer"
+              title="Thu gọn"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* Body content based on active tab */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {activeTab === 'search' ? (
+            <SearchView onSwitchToQueue={() => { setActiveTab('queue'); setQueueOpen(true); }} />
+          ) : (
+            <QueueView onSwitchToSearch={() => { setActiveTab('search'); setSearchOpen(true); }} />
+          )}
+        </div>
+      </div>
+    </motion.aside>
+  );
+}
+
+// ─── Nút Tab Bài Đã Chọn kèm Counter ───────────────────────────
+function QueueTabButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const { queue } = usePlayerStore();
+  return (
+    <button
+      onClick={onClick}
+      className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+        active
+          ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
+          : 'text-purple-300 hover:text-white'
+      }`}
+    >
+      <ListMusic size={14} />
+      <span>Đã chọn</span>
+      <span className="px-1.5 py-0.2 rounded-full bg-white text-purple-950 text-[10px] font-black">
+        {queue.length}
+      </span>
+    </button>
+  );
+}
+
+// ─── Tab Tìm Kiếm Bài Hát ──────────────────────────────────────
+function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
+  const {
+    query, results, isSearching, error, nextPageToken,
+    setQuery, setResults, appendResults, setSearching, setError, clearResults,
+  } = useSearchStore();
+  const {
+    addToQueue, prioritizeSong, currentSong, setCurrentSong, setIsPlaying, queue,
+  } = usePlayerStore();
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const doSearch = useCallback(async (q: string, pageToken?: string) => {
+    if (!q.trim()) { clearResults(); return; }
+    setSearching(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ q: q.trim() });
+      if (pageToken) params.set('pageToken', pageToken);
+      const res = await fetch(`/api/youtube?${params.toString()}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Lỗi tìm kiếm');
+      }
+      const data: PaginatedResponse<YouTubeSearchResult> = await res.json();
+      if (pageToken) appendResults(data.items, data.nextPageToken);
+      else setResults(data.items);
+    } catch (e: unknown) {
+      setError((e as Error).message || 'Lỗi tìm kiếm');
+    } finally {
+      setSearching(false);
+    }
+  }, [clearResults, setSearching, setError, setResults, appendResults]);
+
+  const debouncedSearch = useCallback(debounce((q: string) => doSearch(q), 500), [doSearch]);
+
+  const handleQueryChange = (q: string) => {
+    setQuery(q);
+    if (!q.trim()) { clearResults(); return; }
+    debouncedSearch(q);
+  };
+
+  const handleAddSong = (item: YouTubeSearchResult) => {
+    const song: Song = {
+      id: uuidv4(),
+      videoId: item.videoId,
+      title: item.title,
+      artist: item.channelTitle,
+      thumbnail: item.thumbnail,
+      duration: item.duration,
+      addedAt: new Date(),
+    };
+
+    if (!currentSong) {
+      setCurrentSong(song);
+      setIsPlaying(true);
+      showToast(`▶ Đang phát: ${item.title}`);
+    } else {
+      addToQueue(song);
+      const newPos = queue.length + 1;
+      showToast(`✓ Đã thêm vào bài đã chọn (#${newPos})`);
+    }
+
+    setAddedIds((prev) => new Set([...prev, item.videoId]));
+  };
+
+  const handlePrioritize = (item: YouTubeSearchResult) => {
+    const song: Song = {
+      id: uuidv4(),
+      videoId: item.videoId,
+      title: item.title,
+      artist: item.channelTitle,
+      thumbnail: item.thumbnail,
+      duration: item.duration,
+      addedAt: new Date(),
+    };
+
+    if (!currentSong) {
+      setCurrentSong(song);
+      setIsPlaying(true);
+      showToast(`▶ Đang phát: ${item.title}`);
+    } else {
+      prioritizeSong(song);
+      showToast(`⚡ Đã ưu tiên: ${item.title}`);
+    }
+
+    setAddedIds((prev) => new Set([...prev, item.videoId]));
+  };
+
+  const handlePlayNow = (item: YouTubeSearchResult) => {
+    const song: Song = {
+      id: uuidv4(),
+      videoId: item.videoId,
+      title: item.title,
+      artist: item.channelTitle,
+      thumbnail: item.thumbnail,
+      duration: item.duration,
+      addedAt: new Date(),
+    };
+    setCurrentSong(song);
+    setIsPlaying(true);
+    showToast(`▶ Bắt đầu phát: ${item.title}`);
+  };
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Ô tìm kiếm */}
+      <div className="p-3 border-b border-purple-900/30 flex-shrink-0">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-950/80 border border-purple-500/30">
+          <Search size={16} className="text-purple-400 flex-shrink-0" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            placeholder="Tìm tên bài, ca sĩ, tone nam/nữ..."
+            className="flex-1 bg-transparent text-white placeholder-gray-400 outline-none text-xs font-medium"
+            autoFocus
+            onKeyDown={(e) => { if (e.key === 'Enter') doSearch(query); }}
+          />
+          {isSearching ? (
+            <Loader2 size={14} className="text-purple-400 animate-spin flex-shrink-0" />
+          ) : query ? (
+            <button onClick={() => { setQuery(''); clearResults(); }} className="text-gray-400 hover:text-white">
+              <X size={13} />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Thẻ gợi ý nhanh */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 no-scrollbar">
+          {[
+            { label: '🔥 Nhạc trẻ', q: 'karaoke nhạc trẻ' },
+            { label: '🌸 Bolero', q: 'karaoke bolero tone nữ' },
+            { label: '👩 Tone Nữ', q: 'karaoke tone nữ' },
+            { label: '👨 Tone Nam', q: 'karaoke tone nam' },
+            { label: '🎸 Remix', q: 'karaoke remix' },
+          ].map((tag) => (
+            <button
+              key={tag.label}
+              onClick={() => { setQuery(tag.q); doSearch(tag.q); }}
+              className="flex-shrink-0 px-2.5 py-0.5 rounded-lg text-[10px] font-semibold glass text-purple-200 hover:text-white hover:bg-purple-800/40 border border-purple-500/20"
+            >
+              {tag.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Toast thông báo */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[11px] font-bold px-3 py-1.5 flex items-center justify-between shadow-md flex-shrink-0"
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              <CheckCircle2 size={13} />
+              <span className="truncate">{toastMessage}</span>
+            </div>
+            <button onClick={onSwitchToQueue} className="text-white underline text-[10px] ml-2 flex-shrink-0">
+              Xem danh sách
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Danh sách bài hát */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+        {error && (
+          <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-1.5">
+            <AlertCircle size={15} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {results.length === 0 && !isSearching && query && !error && (
+          <div className="flex flex-col items-center justify-center h-64 text-center text-gray-400 text-xs px-4">
+            <p className="text-purple-300 font-bold mb-1">Không tìm thấy bài hát</p>
+            <p className="text-gray-400 text-[11px]">
+              Không có kết quả nào cho &ldquo;{query}&rdquo;. Thử tìm từ khóa khác nhé!
+            </p>
+          </div>
+        )}
+
+        {results.length === 0 && !query && (
+          <div className="flex flex-col items-center justify-center h-64 text-center px-4">
+            <div className="w-11 h-11 rounded-full bg-purple-950/70 border border-purple-500/30 flex items-center justify-center text-xl mb-2.5 shadow-md">
+              🔍
+            </div>
+            <p className="text-purple-200 text-xs font-bold mb-1">Gợi ý bài hát Hot</p>
+            <p className="text-gray-400 text-[11px] mb-3">
+              Bấm bài hát bên dưới để tìm kiếm nhanh:
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 max-w-[280px]">
+              {[
+                'Duyên phận',
+                'Ai chung tình được mãi',
+                'Hoa nở không màu',
+                'Cắt đôi nỗi sầu',
+                'Nếu là anh',
+                'Ngày mai người ta lấy chồng',
+              ].map((song) => (
+                <button
+                  key={song}
+                  onClick={() => {
+                    setQuery(song);
+                    doSearch(song);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-black/60 hover:bg-purple-900/60 border border-purple-500/30 text-[11px] font-semibold text-purple-200 hover:text-white transition-all cursor-pointer shadow-sm"
+                >
+                  🎵 {song}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <AnimatePresence>
+          {results.map((item, i) => {
+            const isAdded = addedIds.has(item.videoId) || queue.some((q) => q.videoId === item.videoId);
+
+            return (
+              <motion.div
+                key={item.videoId}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.02 }}
+                className={`flex items-center gap-2 p-2 rounded-xl border transition-all ${
+                  isAdded
+                    ? 'bg-purple-900/30 border-purple-500/40'
+                    : 'glass border-purple-900/30 hover:border-purple-500/40 hover:bg-purple-950/30'
+                }`}
+              >
+                {/* Thumbnail */}
+                <div className="relative w-14 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-black">
+                  {item.thumbnail && (
+                    <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="56px" />
+                  )}
+                  {item.duration && (
+                    <span className="absolute bottom-0.5 right-0.5 bg-black/80 text-white font-mono text-[8px] px-1 rounded">
+                      {item.duration}
+                    </span>
+                  )}
+                </div>
+
+                {/* Tiêu đề & Ca sĩ */}
+                <div className="flex-1 min-w-0 pr-1">
+                  <p className="text-white text-xs font-bold truncate group-hover:text-purple-300 transition-colors">
+                    {item.title}
+                  </p>
+                  <p className="text-purple-400/80 text-[10px] truncate mt-0.5">{item.channelTitle}</p>
+                </div>
+
+                {/* Thao tác Chọn bài / Ưu tiên / Hát ngay */}
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {/* Nút Chọn bài */}
+                  <button
+                    onClick={() => handleAddSong(item)}
+                    className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                      isAdded ? 'bg-emerald-600/80 text-white' : 'text-white hover:scale-105 active:scale-95'
+                    }`}
+                    style={!isAdded ? { background: 'linear-gradient(135deg, #7138FF, #00C8FF)' } : {}}
+                    title="Thêm vào danh sách Bài đã chọn"
+                  >
+                    {isAdded ? <Check size={12} /> : <Plus size={12} />}
+                    <span>{isAdded ? 'Đã chọn' : 'Chọn'}</span>
+                  </button>
+
+                  {/* Nút Ưu tiên */}
+                  <button
+                    onClick={() => handlePrioritize(item)}
+                    className="p-1 rounded-lg glass text-amber-300 hover:text-white hover:bg-amber-600/30 border border-amber-500/30"
+                    title="Ưu tiên bài này hát tiếp theo"
+                  >
+                    <Zap size={12} className="text-amber-400" />
+                  </button>
+
+                  {/* Nút Hát ngay */}
+                  <button
+                    onClick={() => handlePlayNow(item)}
+                    className="p-1 rounded-lg glass text-purple-300 hover:text-white hover:bg-purple-800/40"
+                    title="Cắt bài đang hát, phát bài này ngay"
+                  >
+                    <Play size={12} />
+                  </button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+
+        {nextPageToken && (
+          <div className="p-2 flex justify-center">
+            <button
+              onClick={() => doSearch(query, nextPageToken)}
+              disabled={isSearching}
+              className="px-3 py-1 rounded-full glass text-purple-300 hover:bg-purple-900/40 text-[11px] font-semibold disabled:opacity-50"
+            >
+              {isSearching ? 'Đang tải thêm...' : 'Xem thêm'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Tab Danh Sách Bài Đã Chọn (Chuẩn Mockup Image 1) ─────────────
+function QueueView({ onSwitchToSearch }: { onSwitchToSearch: () => void }) {
+  const {
+    queue, currentSong, removeFromQueue, reorderQueue,
+    setCurrentSong, setIsPlaying, prioritizeSong, playNext, setQueue,
+  } = usePlayerStore();
+
+  const handlePlayNow = (song: Song) => {
+    setCurrentSong(song);
+    setIsPlaying(true);
+    removeFromQueue(song.id);
+  };
+
+  const handleClearAll = () => {
+    if (confirm('Bạn có chắc muốn xóa tất cả bài trong danh sách đã chọn?')) {
+      setQueue([]);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      {/* ─── 1. BÀI ĐANG PHÁT (Highlight tím phát nhạc chuẩn Mockup) ─── */}
+      {currentSong ? (
+        <div className="p-3 pb-2 flex-shrink-0">
+          <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-gradient-to-r from-purple-900/70 via-purple-950/70 to-indigo-950/60 border border-purple-500/40 shadow-md">
+            {/* Nút Play tròn tím */}
+            <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-white flex-shrink-0 shadow-[0_0_12px_rgba(113,56,255,0.7)]">
+              <Play size={12} className="fill-white ml-0.5" />
+            </div>
+
+            {/* Thumbnail */}
+            <div className="relative w-11 h-11 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-500/30">
+              {currentSong.thumbnail && (
+                <Image src={currentSong.thumbnail} alt={currentSong.title} fill className="object-cover" sizes="44px" />
+              )}
+            </div>
+
+            {/* Tiêu đề & Ca sĩ */}
+            <div className="flex-1 min-w-0 pr-1">
+              <p className="text-white text-xs font-bold truncate leading-tight">{currentSong.title}</p>
+              <p className="text-purple-300 text-[11px] truncate mt-0.5">{currentSong.artist}</p>
+            </div>
+
+            {/* Equalizer soundwave cột sóng nhạc tím */}
+            <div className="flex-shrink-0 pr-1 text-purple-400">
+              <WaveformBars count={3} />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ─── 2. DANH SÁCH CHỜ TIẾP THEO (Number 2, 3, 4...) ─── */}
+      <div className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
+        {queue.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-center p-4">
+            <div className="w-12 h-12 rounded-full bg-purple-950/70 flex items-center justify-center text-purple-300 mb-3 border border-purple-500/30 shadow-md">
+              <Music2 size={20} />
+            </div>
+            <p className="text-purple-200 text-xs font-bold">Chưa có bài hát nào chờ</p>
+            <p className="text-purple-400/80 text-[11px] mt-1 mb-4">
+              Bấm nút bên dưới để chọn thêm bài hát vào danh sách
+            </p>
+            <button
+              onClick={onSwitchToSearch}
+              className="px-4 py-2 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-2 shadow-[0_0_15px_rgba(113,56,255,0.5)] transition-all cursor-pointer"
+            >
+              <Plus size={14} />
+              <span>+ Thêm bài hát ngay</span>
+            </button>
+          </div>
+        ) : (
+          <Reorder.Group
+            axis="y"
+            values={queue}
+            onReorder={(newOrder) => {
+              const fromIdx = queue.findIndex((_, i) => queue[i] !== newOrder[i]);
+              if (fromIdx !== -1) {
+                const toIdx = newOrder.indexOf(queue[fromIdx]);
+                reorderQueue(fromIdx, toIdx);
+              }
+            }}
+          >
+            <AnimatePresence>
+              {queue.map((song, idx) => (
+                <Reorder.Item key={song.id} value={song}>
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="flex items-center gap-2.5 p-2 rounded-2xl hover:bg-purple-900/25 transition-all group"
+                  >
+                    {/* Số thứ tự 2., 3., 4. chuẩn Mockup */}
+                    <span className="text-xs font-bold text-purple-300/80 w-4 text-center flex-shrink-0">
+                      {idx + 2}.
+                    </span>
+
+                    {/* Thumbnail */}
+                    <div className="relative w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 bg-black border border-purple-900/30">
+                      {song.thumbnail && (
+                        <Image src={song.thumbnail} alt={song.title} fill className="object-cover" sizes="40px" />
+                      )}
+                    </div>
+
+                    {/* Tiêu đề & Ca sĩ */}
+                    <div className="flex-1 min-w-0 pr-1">
+                      <p className="text-white text-xs font-semibold truncate leading-tight group-hover:text-purple-200 transition-colors">
+                        {song.title}
+                      </p>
+                      <p className="text-purple-400/70 text-[10px] truncate mt-0.5">{song.artist}</p>
+                    </div>
+
+                    {/* Nút thao tác nhanh & Grip Drag icon */}
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        onClick={() => handlePlayNow(song)}
+                        className="p-1 rounded-lg text-purple-400 hover:text-white hover:bg-purple-800/40 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                        title="Hát ngay bài này"
+                      >
+                        <Play size={12} className="fill-current" />
+                      </button>
+                      <button
+                        onClick={() => removeFromQueue(song.id)}
+                        className="p-1 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-950/30 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                        title="Xóa bài"
+                      >
+                        <X size={12} />
+                      </button>
+                      <div className="drag-handle text-gray-600 hover:text-purple-300 p-0.5 cursor-grab active:cursor-grabbing">
+                        <GripVertical size={14} />
+                      </div>
+                    </div>
+                  </motion.div>
+                </Reorder.Item>
+              ))}
+            </AnimatePresence>
+          </Reorder.Group>
+        )}
+      </div>
+
+      {/* ─── 3. NÚT "+ THÊM BÀI HÁT" DƯỚI CÙNG CARD CHUẨN MOCKUP ─── */}
+      <div className="p-3 border-t border-purple-500/20 bg-purple-950/30 flex-shrink-0">
+        <button
+          onClick={onSwitchToSearch}
+          className="w-full py-2.5 rounded-2xl font-bold text-xs bg-purple-950/60 hover:bg-purple-900/80 text-purple-200 hover:text-white border border-purple-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md active:scale-98"
+        >
+          <Plus size={15} className="text-purple-400" />
+          <span>Thêm bài hát</span>
+        </button>
+      </div>
+    </div>
+  );
+}
