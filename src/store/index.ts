@@ -268,6 +268,7 @@ interface SearchState {
   isSearching: boolean;
   error: string | null;
   nextPageToken?: string;
+  karaokeOnly: boolean;
 
   setQuery: (q: string) => void;
   setResults: (r: YouTubeSearchResult[]) => void;
@@ -275,6 +276,8 @@ interface SearchState {
   setSearching: (v: boolean) => void;
   setError: (e: string | null) => void;
   clearResults: () => void;
+  setKaraokeOnly: (v: boolean) => void;
+  toggleKaraokeOnly: () => void;
 }
 
 export const useSearchStore = create<SearchState>()((set) => ({
@@ -283,6 +286,7 @@ export const useSearchStore = create<SearchState>()((set) => ({
   isSearching: false,
   error: null,
   nextPageToken: undefined,
+  karaokeOnly: true,
 
   setQuery: (q) => set({ query: q }),
   setResults: (r) => set({ results: r, error: null }),
@@ -291,6 +295,8 @@ export const useSearchStore = create<SearchState>()((set) => ({
   setSearching: (v) => set({ isSearching: v }),
   setError: (e) => set({ error: e }),
   clearResults: () => set({ results: [], nextPageToken: undefined, error: null }),
+  setKaraokeOnly: (v) => set({ karaokeOnly: v }),
+  toggleKaraokeOnly: () => set((s) => ({ karaokeOnly: !s.karaokeOnly })),
 }));
 
 // ─── Recording Store ───────────────────────────────────────

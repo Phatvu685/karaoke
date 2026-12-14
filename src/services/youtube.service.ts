@@ -132,7 +132,8 @@ export async function getVideoInfo(videoId: string): Promise<YouTubeSearchResult
 export async function searchKaraokeVideos(
   query: string,
   maxResults = 12,
-  pageToken?: string
+  pageToken?: string,
+  karaokeOnly = true
 ): Promise<PaginatedResponse<YouTubeSearchResult>> {
   const qTrim = (query || '').trim();
   if (!qTrim) {
@@ -158,9 +159,9 @@ export async function searchKaraokeVideos(
     DEFAULT_API_KEY;
 
   try {
-    const searchQuery = qTrim.toLowerCase().includes('karaoke')
-      ? qTrim
-      : `${qTrim} karaoke`;
+    const searchQuery = karaokeOnly
+      ? (qTrim.toLowerCase().includes('karaoke') ? qTrim : `${qTrim} karaoke`)
+      : qTrim;
 
     const params = new URLSearchParams({
       part: 'snippet',

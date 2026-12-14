@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, X, Plus, Loader2, AlertCircle, Play,
   Zap, Check, ListMusic, CheckCircle2, ChevronDown, ChevronUp,
-  Minimize2, Maximize2, QrCode, Smartphone,
+  Minimize2, Maximize2, QrCode, Smartphone, Mic, Film,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useSearchStore, usePlayerStore, useUIStore } from '@/store';
@@ -15,8 +15,8 @@ import { v4 as uuidv4 } from 'uuid';
 export function SearchModal() {
   const { setSearchOpen, setQueueOpen } = useUIStore();
   const {
-    query, results, isSearching, error, nextPageToken,
-    setQuery, setResults, appendResults, setSearching, setError, clearResults,
+    query, results, isSearching, error, nextPageToken, karaokeOnly,
+    setQuery, setResults, appendResults, setSearching, setError, clearResults, setKaraokeOnly,
   } = useSearchStore();
   const {
     addToQueue, prioritizeSong, currentSong, setCurrentSong, setIsPlaying, queue,
@@ -31,12 +31,16 @@ export function SearchModal() {
     setTimeout(() => setToastMessage(null), 2500);
   };
 
-  const doSearch = useCallback(async (q: string, pageToken?: string) => {
+  const doSearch = useCallback(async (q: string, pageToken?: string, filterOverride?: boolean) => {
     if (!q.trim()) { clearResults(); return; }
     setSearching(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ q: q.trim() });
+      const useKaraoke = filterOverride !== undefined ? filterOverride : karaokeOnly;
+      const params = new URLSearchParams({
+        q: q.trim(),
+        karaokeOnly: String(useKaraoke),
+      });
       if (pageToken) params.set('pageToken', pageToken);
       const res = await fetch(`/api/youtube?${params.toString()}`);
       if (!res.ok) {
@@ -51,7 +55,15 @@ export function SearchModal() {
     } finally {
       setSearching(false);
     }
-  }, [clearResults, setSearching, setError, setResults, appendResults]);
+  }, [karaokeOnly, clearResults, setSearching, setError, setResults, appendResults]);
+
+  const handleToggleKaraokeFilter = () => {
+    const next = !karaokeOnly;
+    setKaraokeOnly(next);
+    if (query.trim()) {
+      doSearch(query, undefined, next);
+    }
+  };
 
   const debouncedSearch = useCallback(debounce((q: string) => doSearch(q), 500), [doSearch]);
 
@@ -174,7 +186,22 @@ export function SearchModal() {
           </div>
 
           {/* Các nút thao tác góc phải */}
-          <div className="flex items-center gap-2 ml-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 ml-2 flex-shrink-0">
+            {/* Nút Bật/Tắt lọc Karaoke */}
+            <button
+              type="button"
+              onClick={handleToggleKaraokeFilter}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                karaokeOnly
+                  ? 'bg-purple-600/40 text-white border-purple-400/60 shadow-[0_0_10px_rgba(113,56,255,0.4)]'
+                  : 'bg-cyan-950/50 text-cyan-300 border-cyan-500/40 hover:bg-cyan-900/50'
+              }`}
+              title="Bật/tắt chế độ lọc video Karaoke"
+            >
+              {karaokeOnly ? <Mic size={12} className="text-purple-300" /> : <Film size={12} className="text-cyan-400" />}
+              <span className="hidden sm:inline">{karaokeOnly ? 'Lọc Karaoke' : 'Tất cả Video'}</span>
+            </button>
+
             {/* Nút Xem Bài đã chọn */}
             <button
               onClick={() => { setSearchOpen(false); setQueueOpen(true); }}

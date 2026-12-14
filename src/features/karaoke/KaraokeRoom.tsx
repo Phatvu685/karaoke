@@ -75,7 +75,7 @@ export function KaraokeRoom() {
 
       {/* ─── 1. TOP HEADER (Cố định toàn màn hình, thanh tìm kiếm đúng 50vw tâm phòng VIP) ─── */}
       {!isFullscreen && (
-        <header className="absolute top-0 left-0 right-0 h-14 sm:h-16 z-30 flex items-center justify-between px-2.5 sm:px-6 pointer-events-none select-none">
+        <header className="absolute top-0 left-0 right-0 h-14 [@media(max-height:500px)]:h-11 sm:h-16 z-30 flex items-center justify-between px-2.5 sm:px-6 safe-top safe-left safe-right pointer-events-none select-none">
           {/* Nút toggle Sidebar bên trái */}
           <div className="flex items-center gap-2 sm:gap-3 pointer-events-auto">
             <button
@@ -152,7 +152,7 @@ export function KaraokeRoom() {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -280, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="fixed left-0 top-0 bottom-20 sm:bottom-24 w-60 max-w-[80vw] backdrop-blur-2xl bg-[#09081a]/95 border-r border-purple-500/20 overflow-hidden z-40 sm:z-20 flex flex-col shadow-2xl pointer-events-auto"
+            className="fixed left-0 top-0 bottom-20 sm:bottom-24 [@media(max-height:500px)]:bottom-16 w-60 max-w-[80vw] safe-left backdrop-blur-2xl bg-[#09081a]/95 border-r border-purple-500/20 overflow-hidden z-40 sm:z-20 flex flex-col shadow-2xl pointer-events-auto"
           >
             <Sidebar />
           </motion.aside>
@@ -199,7 +199,7 @@ export function KaraokeRoom() {
 
       {/* ─── 5. THANH ĐIỀU KHIỂN NỔI PHÍA DƯỚI (Cố định ở đáy phòng VIP) ─── */}
       {!isFullscreen && (
-        <div className="fixed bottom-2 sm:bottom-3.5 inset-x-2 sm:inset-x-6 max-w-[1500px] mx-auto z-30 pointer-events-auto">
+        <div className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] sm:bottom-3.5 [@media(max-height:500px)]:bottom-1.5 inset-x-2 sm:inset-x-6 safe-left safe-right max-w-[1500px] mx-auto z-30 pointer-events-auto">
           <PlayerControls />
         </div>
       )}
@@ -228,7 +228,7 @@ export function KaraokeRoom() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-            className="fixed bottom-20 sm:bottom-24 right-2 sm:right-6 z-50 w-[95vw] sm:w-88 max-w-[420px] max-h-[82vh] overflow-hidden flex flex-col pointer-events-auto"
+            className="fixed bottom-20 sm:bottom-24 [@media(max-height:500px)]:top-2 [@media(max-height:500px)]:bottom-16 [@media(max-height:500px)]:max-h-none right-2 sm:right-6 safe-right z-50 w-[95vw] sm:w-88 max-w-[420px] max-h-[82dvh] overflow-hidden flex flex-col pointer-events-auto"
           >
             <MixerPanel />
           </motion.div>

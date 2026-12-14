@@ -44,20 +44,16 @@ export function useRecording() {
     }
   }, [currentSong]);
 
-  // Bắt đầu thu âm
+  // Bắt đầu thu âm (hoạt động độc lập với bật/tắt mic phát ra loa)
   const startRecording = useCallback(async () => {
     try {
-      // 1. Tự động bật micro nếu chưa bật
-      if (!audioService.isActive) {
-        setMicStatus({ hasPermission: null });
-        await audioService.init(micStatus.deviceId);
-        audioService.updateSettings(settings);
-        setMicStatus({ isActive: true, hasPermission: true });
-      }
+      // Khởi tạo luồng thu âm riêng, KHÔNG tự ý bật mic phát ra loa nếu mic đang tắt
+      const stream = await audioService.enableRecording(micStatus.deviceId);
+      audioService.updateSettings(settings);
+      setMicStatus({ hasPermission: true });
 
-      const stream = audioService.getRecordStream();
       if (!stream) {
-        throw new Error('Không thể khởi tạo luồng âm thanh từ Micro');
+        throw new Error('Không thể khởi tạo luồng âm thanh để ghi âm');
       }
 
       // 2. Chọn định dạng MIME tối ưu nhất của trình duyệt
@@ -102,6 +98,7 @@ export function useRecording() {
         };
 
         addRecording(newRec);
+        await audioService.disableRecording();
       };
 
       // Bắt đầu ghi và lưu từng lát cắt 1000ms
@@ -118,6 +115,8 @@ export function useRecording() {
       }, 1000);
     } catch (err) {
       console.error('[Recording] Failed to start recording:', err);
+      await audioService.disableRecording();
+      setMicStatus({ hasPermission: false });
       setIsRecording(false);
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
@@ -135,6 +134,8 @@ export function useRecording() {
 
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
+    } else {
+      void audioService.disableRecording();
     }
     setIsRecording(false);
   }, [setIsRecording]);

@@ -5,10 +5,11 @@ import {
   Play, Pause, SkipBack, SkipForward,
   Volume2, VolumeX, Repeat, Shuffle, Heart, Music, Disc3, Sparkles,
   Maximize2, RotateCcw, RotateCw, Subtitles, CircleDot,
-  ChevronDown, ChevronUp, Pin, PinOff,
+  ChevronDown, ChevronUp, Pin, PinOff, Mic, MicOff,
 } from 'lucide-react';
 import { usePlayerStore, useUIStore } from '@/store';
 import { useFavorites } from '@/hooks/useFavorites';
+import { useMicrophone } from '@/hooks/useMicrophone';
 import { useRecording } from '@/hooks/useRecording';
 import { formatDuration, cn } from '@/lib/utils';
 
@@ -21,6 +22,7 @@ export function PlayerControls() {
     playNext, playPrev, seekTo,
   } = usePlayerStore();
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const { micStatus, toggleMic } = useMicrophone();
   const {
     isRecording,
     recordingTime,
@@ -114,6 +116,22 @@ export function PlayerControls() {
     }
   };
 
+  const handleProgressTouch = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
+    if (!progressRef.current || duration === 0 || e.touches.length === 0) return;
+    const rect = progressRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.touches[0].clientX - rect.left) / rect.width));
+    setSeekValue(ratio * duration);
+  }, [duration]);
+
+  const handleProgressTouchEnd = useCallback(() => {
+    if (isDragging) {
+      if (progressRef.current && duration > 0) {
+        seekTo(seekValue);
+      }
+      setIsDragging(false);
+    }
+  }, [isDragging, duration, seekValue, seekTo]);
+
   // Phím tắt bàn phím
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -198,14 +216,14 @@ export function PlayerControls() {
         <div className="absolute -inset-1 rounded-[28px] bg-gradient-to-r from-purple-600/30 via-cyan-500/15 to-pink-600/30 blur-xl opacity-60 group-hover/player:opacity-90 transition-opacity duration-500 pointer-events-none" />
 
         {/* Khung Vỏ Thủy Tinh Kim Loại Titanium Obsidian (Chassis) */}
-        <div className="relative rounded-2xl sm:rounded-[26px] backdrop-blur-3xl bg-gradient-to-b from-[#14112e]/96 via-[#0c091f]/97 to-[#060412]/99 border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.18)] px-2.5 sm:px-5 lg:px-6 pt-2 sm:pt-3 pb-2.5 sm:pb-3.5 select-none overflow-hidden">
+        <div className="relative rounded-2xl sm:rounded-[26px] backdrop-blur-3xl bg-gradient-to-b from-[#14112e]/96 via-[#0c091f]/97 to-[#060412]/99 border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.18)] px-2 sm:px-5 lg:px-6 pt-2 sm:pt-3 [@media(max-height:500px)]:pt-1.5 pb-2 sm:pb-3.5 [@media(max-height:500px)]:pb-1.5 select-none overflow-hidden">
           {/* Đường phản quang vát kim cương mép trên */}
           <div className="absolute top-0 inset-x-8 sm:inset-x-12 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent pointer-events-none" />
 
           {/* ─── 1. THANH TIẾN TRÌNH NHẠC (NEON SPECTRUM TIMELINE) ─── */}
           <div
             ref={progressRef}
-            className="relative py-1.5 sm:py-2 -my-1 cursor-pointer mb-2 sm:mb-2.5 group"
+            className="relative py-1.5 sm:py-2 [@media(max-height:500px)]:py-1 -my-1 cursor-pointer mb-1.5 sm:mb-2.5 [@media(max-height:500px)]:mb-1 group touch-none"
             onMouseDown={handleProgressMouseDown}
             onMouseMove={handleProgressMouseMove}
             onMouseUp={handleProgressMouseUp}
@@ -213,6 +231,12 @@ export function PlayerControls() {
               setIsDragging(false);
               setHoverPosition(null);
             }}
+            onTouchStart={(e) => {
+              setIsDragging(true);
+              handleProgressTouch(e);
+            }}
+            onTouchMove={handleProgressTouch}
+            onTouchEnd={handleProgressTouchEnd}
             onClick={handleSeek}
           >
             {/* Rãnh âm kim loại chìm */}
@@ -440,6 +464,21 @@ export function PlayerControls() {
                   />
                 </div>
               </div>
+
+              {/* Nút Bật/Tắt Mic Độc Lập */}
+              <button
+                onClick={toggleMic}
+                title={micStatus.isActive ? 'Tắt Micro phát ra loa' : 'Bật Micro hát live'}
+                className={cn(
+                  'h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 shadow-sm flex-shrink-0 border',
+                  micStatus.isActive
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-400 shadow-[0_0_16px_rgba(113,56,255,0.7)]'
+                    : 'border-purple-500/30 bg-purple-950/40 hover:bg-purple-900/50 text-purple-200 hover:border-purple-400/60'
+                )}
+              >
+                {micStatus.isActive ? <Mic size={14} /> : <MicOff size={14} />}
+                <span className="hidden sm:inline">{micStatus.isActive ? 'Mic Bật' : 'Mic Tắt'}</span>
+              </button>
 
               {/* Nút Ghi Âm Studio VIP (Ruby Glow REC) */}
               <button

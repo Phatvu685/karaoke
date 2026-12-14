@@ -4,7 +4,7 @@ import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import {
   Search, X, Plus, Loader2, AlertCircle, Play,
   Zap, Check, ListMusic, CheckCircle2, Music2,
-  GripVertical, SkipForward, Trash2, Users, MessageCircle,
+  GripVertical, SkipForward, Trash2, Users, MessageCircle, Mic, Film,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useSearchStore, usePlayerStore, useUIStore } from '@/store';
@@ -39,7 +39,7 @@ export function RightSidebar() {
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 520, opacity: 0 }}
       transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-      className="fixed inset-x-2.5 sm:inset-x-auto sm:right-5 lg:right-6 top-14 sm:top-14 bottom-20 sm:bottom-24 z-30 sm:z-20 w-auto sm:w-[460px] lg:w-[490px] xl:w-[530px] 2xl:w-[560px] flex flex-col select-none pointer-events-auto"
+      className="fixed inset-x-2.5 sm:inset-x-auto sm:right-5 lg:right-6 top-14 [@media(max-height:500px)]:top-11 bottom-20 sm:bottom-24 [@media(max-height:500px)]:bottom-16 safe-right z-30 sm:z-20 w-auto sm:w-[460px] lg:w-[490px] xl:w-[530px] 2xl:w-[560px] flex flex-col select-none pointer-events-auto"
     >
       {/* Khung nổi Danh sách phát / Tìm kiếm rộng rãi chuẩn kích thước khoanh đỏ */}
       <div className="backdrop-blur-3xl bg-gradient-to-b from-[#14102e]/97 via-[#0c0a22]/98 to-[#070514]/99 border border-purple-500/40 rounded-3xl flex flex-col shadow-[0_25px_60px_rgba(0,0,0,0.95)] overflow-hidden w-full h-full">
@@ -113,8 +113,8 @@ function QueueTabButton({ active, onClick }: { active: boolean; onClick: () => v
 // ─── Tab Tìm Kiếm Bài Hát ──────────────────────────────────────
 function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
   const {
-    query, results, isSearching, error, nextPageToken,
-    setQuery, setResults, appendResults, setSearching, setError, clearResults,
+    query, results, isSearching, error, nextPageToken, karaokeOnly,
+    setQuery, setResults, appendResults, setSearching, setError, clearResults, setKaraokeOnly,
   } = useSearchStore();
   const {
     addToQueue, prioritizeSong, currentSong, setCurrentSong, isPlaying, setIsPlaying, queue,
@@ -128,12 +128,16 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
     setTimeout(() => setToastMessage(null), 2500);
   };
 
-  const doSearch = useCallback(async (q: string, pageToken?: string) => {
+  const doSearch = useCallback(async (q: string, pageToken?: string, filterOverride?: boolean) => {
     if (!q.trim()) { clearResults(); return; }
     setSearching(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ q: q.trim() });
+      const useKaraoke = filterOverride !== undefined ? filterOverride : karaokeOnly;
+      const params = new URLSearchParams({
+        q: q.trim(),
+        karaokeOnly: String(useKaraoke),
+      });
       if (pageToken) params.set('pageToken', pageToken);
       const res = await fetch(`/api/youtube?${params.toString()}`);
       if (!res.ok) {
@@ -148,7 +152,15 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
     } finally {
       setSearching(false);
     }
-  }, [clearResults, setSearching, setError, setResults, appendResults]);
+  }, [karaokeOnly, clearResults, setSearching, setError, setResults, appendResults]);
+
+  const handleToggleKaraokeFilter = () => {
+    const next = !karaokeOnly;
+    setKaraokeOnly(next);
+    if (query.trim()) {
+      doSearch(query, undefined, next);
+    }
+  };
 
   const debouncedSearch = useCallback(debounce((q: string) => doSearch(q), 500), [doSearch]);
 
@@ -243,6 +255,26 @@ function SearchView({ onSwitchToQueue }: { onSwitchToQueue: () => void }) {
               <X size={13} />
             </button>
           ) : null}
+        </div>
+
+        {/* Chế độ bật/tắt lọc Video Karaoke */}
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <span className="text-[11px] text-purple-300/80 font-medium">
+            {karaokeOnly ? 'Đang lọc: Chỉ video Karaoke' : 'Đang tìm: Tất cả video YouTube'}
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleKaraokeFilter}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer flex-shrink-0 ${
+              karaokeOnly
+                ? 'bg-purple-600/40 text-white border-purple-400/60 shadow-[0_0_12px_rgba(113,56,255,0.4)]'
+                : 'bg-cyan-950/50 text-cyan-300 border-cyan-500/40 hover:bg-cyan-900/50'
+            }`}
+            title="Bật/tắt chế độ tự động lọc video Karaoke"
+          >
+            {karaokeOnly ? <Mic size={12} className="text-purple-300" /> : <Film size={12} className="text-cyan-400" />}
+            <span>{karaokeOnly ? 'Lọc Karaoke: BẬT' : 'Không lọc (Tất cả)'}</span>
+          </button>
         </div>
 
         {/* Thẻ gợi ý nhanh */}

@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
   const videoId = searchParams.get('videoId');
   const pageToken = searchParams.get('pageToken') ?? undefined;
   const maxResults = parseInt(searchParams.get('maxResults') ?? '12');
+  const karaokeOnly = searchParams.get('karaokeOnly') !== 'false';
 
   try {
     if (videoId) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ items: [], total: 0 });
     }
 
-    const results = await searchKaraokeVideos(q, maxResults, pageToken);
+    const results = await searchKaraokeVideos(q, maxResults, pageToken, karaokeOnly);
     return NextResponse.json(results);
   } catch (err: unknown) {
     const e = err as Error;

@@ -33,6 +33,7 @@ export class AudioService {
   private reverbWetNode: GainNode | null = null;
   private reverbDryNode: GainNode | null = null;
   private micGainNode: GainNode | null = null;
+  private monitorGainNode: GainNode | null = null;
   private noiseGateGain: GainNode | null = null;
   private recordDest: MediaStreamAudioDestinationNode | null = null;
 
@@ -40,9 +41,20 @@ export class AudioService {
   private noiseGateInterval: ReturnType<typeof setInterval> | null = null;
   private levelAnalyser: AnalyserNode | null = null;
   private levelBuffer: Float32Array = new Float32Array(0) as Float32Array<ArrayBuffer>;
+  private _isMicMonitoring = false;
+  private _isRecordingActive = false;
+  private currentDeviceId: string | undefined = undefined;
 
   get isActive(): boolean {
     return this.ctx !== null && this.ctx.state !== 'closed';
+  }
+
+  get isMicMonitoring(): boolean {
+    return this._isMicMonitoring;
+  }
+
+  get isRecordingActive(): boolean {
+    return this._isRecordingActive;
   }
 
   get audioContext(): AudioContext | null {
@@ -51,7 +63,12 @@ export class AudioService {
 
   // ─── Initialise ──────────────────────────────────────────
   async init(deviceId?: string): Promise<void> {
+    const keepMonitoring = this._isMicMonitoring;
+    const keepRecording = this._isRecordingActive;
     await this.dispose();
+    this._isMicMonitoring = keepMonitoring;
+    this._isRecordingActive = keepRecording;
+    this.currentDeviceId = deviceId;
 
     const constraints: MediaStreamConstraints = {
       audio: {
@@ -134,6 +151,10 @@ export class AudioService {
     this.micGainNode = ctx.createGain();
     this.micGainNode.gain.value = this.settings.micVolume;
 
+    // Separate speaker monitor gain so Mic On/Off and Recording work independently
+    this.monitorGainNode = ctx.createGain();
+    this.monitorGainNode.gain.value = this._isMicMonitoring ? 1 : 0;
+
     // Record stream destination (thu âm giọng hát kèm trọn bộ hiệu ứng Reverb/Echo/EQ/Compressor)
     this.recordDest = ctx.createMediaStreamDestination();
     this.micGainNode.connect(this.recordDest);
@@ -167,9 +188,56 @@ export class AudioService {
     this.echoFeedbackNode.connect(this.echoDelayNode);
     this.echoDelayNode.connect(this.micGainNode);
 
-    // micGain → levelAnalyser → destination
+    // micGain → levelAnalyser & monitorGain → destination
     this.micGainNode.connect(this.levelAnalyser);
-    this.micGainNode.connect(ctx.destination);
+    this.micGainNode.connect(this.monitorGainNode);
+    this.monitorGainNode.connect(ctx.destination);
+  }
+
+  // ─── Independent Mic Monitoring vs Recording Controls ─────
+  async enableMicMonitoring(deviceId?: string): Promise<void> {
+    if (!this.isActive || (deviceId !== undefined && deviceId !== this.currentDeviceId)) {
+      this._isMicMonitoring = true;
+      await this.init(deviceId ?? this.currentDeviceId);
+    } else {
+      this._isMicMonitoring = true;
+      if (this.ctx && this.ctx.state === 'suspended') {
+        await this.ctx.resume();
+      }
+      if (this.monitorGainNode && this.ctx) {
+        this.monitorGainNode.gain.setTargetAtTime(1, this.ctx.currentTime, 0.02);
+      }
+    }
+  }
+
+  async disableMicMonitoring(): Promise<void> {
+    this._isMicMonitoring = false;
+    if (this.monitorGainNode && this.ctx) {
+      this.monitorGainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+    }
+    if (!this._isRecordingActive) {
+      await this.dispose();
+    }
+  }
+
+  async enableRecording(deviceId?: string): Promise<MediaStream | null> {
+    if (!this.isActive) {
+      this._isRecordingActive = true;
+      await this.init(deviceId ?? this.currentDeviceId);
+    } else {
+      this._isRecordingActive = true;
+      if (this.ctx && this.ctx.state === 'suspended') {
+        await this.ctx.resume();
+      }
+    }
+    return this.getRecordStream();
+  }
+
+  async disableRecording(): Promise<void> {
+    this._isRecordingActive = false;
+    if (!this._isMicMonitoring) {
+      await this.dispose();
+    }
   }
 
   // ─── Reverb impulse response ─────────────────────────────
@@ -333,9 +401,13 @@ export class AudioService {
     this.reverbWetNode = null;
     this.reverbDryNode = null;
     this.micGainNode = null;
+    this.monitorGainNode = null;
     this.noiseGateGain = null;
     this.recordDest = null;
     this.levelAnalyser = null;
+    this._isMicMonitoring = false;
+    this._isRecordingActive = false;
+    this.currentDeviceId = undefined;
   }
 }
 

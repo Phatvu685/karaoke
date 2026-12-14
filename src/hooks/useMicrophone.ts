@@ -31,7 +31,7 @@ export function useMicrophone() {
   const startMic = useCallback(async (deviceId?: string) => {
     try {
       setMicStatus({ hasPermission: null });
-      await audioService.init(deviceId ?? micStatus.deviceId);
+      await audioService.enableMicMonitoring(deviceId ?? micStatus.deviceId);
       audioService.updateSettings(settings);
 
       // Enumerate devices after permission granted
@@ -42,7 +42,7 @@ export function useMicrophone() {
       setInputDevices(inputs);
       setOutputDevices(outputs);
 
-      setMicStatus({ isActive: true, hasPermission: true, deviceId });
+      setMicStatus({ isActive: true, hasPermission: true, deviceId: deviceId ?? micStatus.deviceId });
       startLevelMeter();
 
       if (isIOS()) {
@@ -62,7 +62,7 @@ export function useMicrophone() {
 
   const stopMic = useCallback(async () => {
     stopLevelMeter();
-    await audioService.dispose();
+    await audioService.disableMicMonitoring();
     setMicStatus({ isActive: false, inputLevel: 0, isClipping: false });
   }, [stopLevelMeter, setMicStatus]);
 

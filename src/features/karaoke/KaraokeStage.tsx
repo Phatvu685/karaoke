@@ -95,12 +95,20 @@ export function KaraokeStage() {
       let top = Math.round((vh - imgH) / 2 + imgH * 0.168);
       let left = Math.round((vw - width) / 2);
 
-      // ─── TỐI ƯU HÓA HOÀN HẢO CHO MÀN HÌNH ĐIỆN THOẠI & TABLET DỌC ───
-      // Đảm bảo màn hình TV luôn nằm trọn vẹn 100% trong khung nhìn mobile, chuẩn tỉ lệ 16:9
-      if (vw < 768 || width > vw * 0.94) {
+      // ─── TỐI ƯU HÓA HOÀN HẢO CHO ĐIỆN THOẠI (DỌC & XOAY NGANG iPhone 14 Pro Max) ───
+      if (vh <= 520 && vw > vh) {
+        // Chế độ xoay ngang trên điện thoại (Landscape): tối đa hóa khung TV 16:9 giữa header và thanh điều khiển
+        const maxAvailableH = Math.max(170, vh - 134);
+        const maxAvailableW = Math.round(vw * 0.86);
+        width = Math.min(maxAvailableW, Math.round(maxAvailableH * (16 / 9)));
+        height = Math.round(width * (9 / 16));
+        top = Math.max(46, Math.round((vh - height - 24) / 2));
+        left = Math.round((vw - width) / 2);
+      } else if (vw < 768 || width > vw * 0.94) {
+        // Chế độ màn hình dọc (Portrait) hoặc tablet nhỏ
         width = Math.round(vw * 0.94);
         height = Math.round(width * (9 / 16));
-        top = Math.max(56, Math.round(vh * 0.10));
+        top = Math.max(64, Math.round(vh * 0.12));
         left = Math.round((vw - width) / 2);
       }
 
@@ -113,9 +121,18 @@ export function KaraokeStage() {
       });
     };
 
+    const handleOrientation = () => {
+      updateSize();
+      setTimeout(updateSize, 150);
+    };
+
     updateSize();
     window.addEventListener('resize', updateSize);
-    return () => window.removeEventListener('resize', updateSize);
+    window.addEventListener('orientationchange', handleOrientation);
+    return () => {
+      window.removeEventListener('resize', updateSize);
+      window.removeEventListener('orientationchange', handleOrientation);
+    };
   }, []);
 
   // Lắng nghe sự kiện Fullscreen của trình duyệt
@@ -255,7 +272,7 @@ export function KaraokeStage() {
                       initial={{ opacity: 0, y: -20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -20 }}
-                      className="absolute top-0 left-0 right-0 p-4 pb-2 bg-gradient-to-b from-black/95 via-black/70 to-transparent flex flex-col gap-2 z-30"
+                      className="absolute top-0 left-0 right-0 p-3 sm:p-4 pb-2 safe-top safe-left safe-right bg-gradient-to-b from-black/95 via-black/70 to-transparent flex flex-col gap-2 z-30"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -318,7 +335,7 @@ export function KaraokeStage() {
                       initial={{ opacity: 0, y: 30 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 30 }}
-                      className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-5 py-2.5 rounded-full glass-dark border border-purple-500/40 shadow-[0_0_35px_rgba(113,56,255,0.7)] z-30 backdrop-blur-xl"
+                      className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 max-w-[95vw] overflow-x-auto no-scrollbar flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full glass-dark border border-purple-500/40 shadow-[0_0_35px_rgba(113,56,255,0.7)] z-30 backdrop-blur-xl"
                     >
                       {/* Bật/Tắt Mic */}
                       <button

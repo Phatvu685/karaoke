@@ -7,7 +7,7 @@ import { useAudioStore, useUIStore } from '@/store';
 import { useMicrophone } from '@/hooks/useMicrophone';
 import { useRecording } from '@/hooks/useRecording';
 import { VUMeter } from './VUMeter';
-import { isIOS, isAndroid } from '@/lib/utils';
+import { formatDuration, isIOS, isAndroid } from '@/lib/utils';
 
 interface SliderProps {
   label: string;
@@ -90,7 +90,7 @@ export function MixerPanel() {
   const { settings, micStatus, inputDevices, updateSettings, resetSettings } = useAudioStore();
   const { setMixerOpen } = useUIStore();
   const { startMic, stopMic, toggleMic } = useMicrophone();
-  const { isRecording, recordingTime, toggleRecording } = useRecording();
+  const { isRecording, recordingTime, toggleRecording, recordings, setPreviewOpen } = useRecording();
   const ios = typeof window !== 'undefined' ? isIOS() : false;
   const android = typeof window !== 'undefined' ? isAndroid() : false;
 
@@ -134,10 +134,11 @@ export function MixerPanel() {
       </div>
 
       {/* ─── BODY (Cuộn mượt mà với thanh cuộn tím) ─── */}
-      <div className="p-4 space-y-3.5 overflow-y-auto max-h-[70vh]">
-        {/* KHỐI 1: MICROPHONE */}
-        <div className="p-3.5 rounded-2xl bg-black/50 border border-purple-500/20 space-y-3 shadow-inner">
-          <div className="flex items-center gap-3">
+      <div className="p-3.5 sm:p-4 space-y-3.5 overflow-y-auto max-h-[70dvh] [@media(max-height:500px)]:max-h-[calc(100dvh-130px)]">
+        {/* KHỐI 1: MICROPHONE & GHI ÂM ĐỘC LẬP */}
+        <div className="p-3.5 rounded-2xl bg-black/50 border border-purple-500/20 space-y-2.5 shadow-inner">
+          {/* Chức năng 1: Bật/Tắt Micro hát live ra loa */}
+          <div className="flex items-center gap-2.5">
             <motion.button
               onClick={toggleMic}
               whileHover={{ scale: 1.02 }}
@@ -157,22 +158,6 @@ export function MixerPanel() {
               <span>{micStatus.isActive ? 'MICRO ĐANG BẬT' : 'BẬT MICRO ĐỂ HÁT'}</span>
             </motion.button>
 
-            {/* Nút Ghi Âm Trong Bảng Mixer */}
-            <motion.button
-              onClick={toggleRecording}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md ${
-                isRecording
-                  ? 'bg-red-600 text-white border border-red-400 shadow-[0_0_20px_rgba(239,68,68,0.8)] animate-pulse'
-                  : 'bg-red-950/40 text-red-300 hover:text-white hover:bg-red-900/50 border border-red-500/30'
-              }`}
-              title={isRecording ? 'Dừng ghi âm và xuất file' : 'Ghi âm bài hát'}
-            >
-              <CircleDot size={14} className={isRecording ? 'text-white' : 'text-red-400'} />
-              <span>{isRecording ? 'Dừng REC' : 'Ghi âm'}</span>
-            </motion.button>
-
             {micStatus.isActive && (
               <div className="flex flex-col items-center gap-1 px-1">
                 <VUMeter level={micStatus.inputLevel} isClipping={micStatus.isClipping} vertical />
@@ -180,6 +165,34 @@ export function MixerPanel() {
                   <span className="text-[10px] text-red-400 font-black animate-pulse">CLIP</span>
                 )}
               </div>
+            )}
+          </div>
+
+          {/* Chức năng 2: Ghi âm (Hoạt động độc lập với Bật/Tắt Micro) */}
+          <div className="flex items-center gap-2">
+            <motion.button
+              onClick={toggleRecording}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md ${
+                isRecording
+                  ? 'bg-red-600 text-white border border-red-400 shadow-[0_0_20px_rgba(239,68,68,0.8)] animate-pulse'
+                  : 'bg-red-950/40 text-red-300 hover:text-white hover:bg-red-900/50 border border-red-500/30'
+              }`}
+              title={isRecording ? 'Dừng ghi âm và xuất file' : 'Ghi âm riêng (không phụ thuộc bật/tắt mic)'}
+            >
+              <CircleDot size={14} className={isRecording ? 'text-white' : 'text-red-400'} />
+              <span>{isRecording ? `Dừng Ghi Âm (${formatDuration(recordingTime)})` : 'Ghi Âm Riêng'}</span>
+            </motion.button>
+
+            {recordings.length > 0 && !isRecording && (
+              <button
+                onClick={() => setPreviewOpen(true)}
+                className="px-3 py-2 rounded-xl bg-pink-950/40 hover:bg-pink-900/50 text-pink-300 hover:text-white border border-pink-500/30 text-xs font-bold transition-all cursor-pointer"
+                title="Nghe lại các bản thu âm"
+              >
+                🎙️ {recordings.length}
+              </button>
             )}
           </div>
 
